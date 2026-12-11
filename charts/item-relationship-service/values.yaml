@@ -179,6 +179,7 @@ blobstore:
     storeType: MINIO
     minio:
       endpoint: "http://{{ .Release.Name }}-minio:9000"
+      # Set accessKey and secretKey to "" to use the AWS default credentials provider chain (e.g. EKS Pod Identity)
       accessKey: minio
       secretKey:
   jobs:

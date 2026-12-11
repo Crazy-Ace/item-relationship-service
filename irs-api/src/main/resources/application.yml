@@ -137,7 +137,7 @@ blobstore:
     storeType: MINIO
     minio:
       endpoint: "${MINIO_URL}" # S3 compatible API endpoint (e.g. Minio)
-      accessKey: "${MINIO_ACCESS_KEY}" # S3 access key
+      accessKey: "${MINIO_ACCESS_KEY}" # S3 access key, set MINIO_ACCESS_KEY to an empty value to use the AWS default credentials provider chain (e.g. EKS Pod Identity)
       secretKey: "${MINIO_SECRET_KEY}" # S3 secret key
     azure:
       baseUrl: ${AZURE_BLOB_STORAGE_URL}

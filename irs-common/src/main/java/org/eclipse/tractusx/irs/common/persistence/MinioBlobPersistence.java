@@ -46,6 +46,8 @@ import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.Result;
 import io.minio.SetBucketLifecycleArgs;
+import io.minio.credentials.Credentials;
+import io.minio.credentials.Provider;
 import io.minio.errors.ErrorResponseException;
 import io.minio.errors.InsufficientDataException;
 import io.minio.errors.InternalException;
@@ -60,7 +62,12 @@ import io.minio.messages.ResponseDate;
 import io.minio.messages.RuleFilter;
 import io.minio.messages.Status;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
+import software.amazon.awssdk.auth.credentials.AwsCredentials;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 /**
  * BlobPersistence implementation using the min.io library
@@ -119,7 +126,27 @@ public class MinioBlobPersistence implements BlobPersistence {
     @NotNull
     private static MinioClient createClient(final String endpoint, final String accessKey, final String secretKey) {
         log.info("Building Minio client with url '{}'", endpoint);
-        return MinioClient.builder().endpoint(endpoint).credentials(accessKey, secretKey).build();
+        final MinioClient.Builder builder = MinioClient.builder().endpoint(endpoint);
+        if (StringUtils.isBlank(accessKey)) {
+            log.info("No access key configured, using the AWS default credentials provider chain");
+            return builder.credentialsProvider(awsDefaultCredentials()).build();
+        }
+        return builder.credentials(accessKey, secretKey).build();
+    }
+
+    /**
+     * Credentials of the AWS default chain, e.g. EKS Pod Identity or environment variables. The chain caches and
+     * refreshes them, and min.io fetches them for every request, so no expiration is passed on.
+     */
+    private static Provider awsDefaultCredentials() {
+        final AwsCredentialsProvider awsCredentialsProvider = DefaultCredentialsProvider.builder().build();
+        return () -> {
+            final AwsCredentials credentials = awsCredentialsProvider.resolveCredentials();
+            final String sessionToken = credentials instanceof AwsSessionCredentials session
+                    ? session.sessionToken()
+                    : null;
+            return new Credentials(credentials.accessKeyId(), credentials.secretAccessKey(), sessionToken, null);
+        };
     }
 
     private void setExpirationLifecycle(final String bucketName)
